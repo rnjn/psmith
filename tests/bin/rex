@@ -1,0 +1,81 @@
+#!/usr/bin/env bash
+set -uo pipefail
+: "${FAKE_ROOT:?}"
+log="$FAKE_ROOT/rex.log"
+printf '%q ' "$@" >> "$log"; echo >> "$log"
+
+host=""
+if [ "${1:-}" = "-S" ]; then host="$2"; shift 2; fi
+home_of() { printf '%s/hosts/%s' "$FAKE_ROOT" "$1"; }
+need_host() {
+  [ -n "$host" ] && [ -d "$(home_of "$host")" ] || { echo "Error: host $host not found" >&2; exit 1; }
+}
+map_path() {
+  case "$1" in
+    *:*) local h="${1%%:*}" p="${1#*:}"; p="${p#\~/}"
+         [ -d "$(home_of "$h")" ] || { echo "Error: host $h not found" >&2; exit 1; }
+         printf '%s/%s' "$(home_of "$h")" "$p" ;;
+    *) printf '%s' "$1" ;;
+  esac
+}
+
+cmd="$1"; shift
+case "$cmd" in
+  ls)
+    need_host
+    f="$(home_of "$host")/.rex-sessions"
+    printf '{"sessions":['
+    sep=""
+    [ -f "$f" ] && while read -r id label; do
+      printf '%s{"session_id":"%s","label":"%s"}' "$sep" "$id" "$label"; sep=","
+    done < "$f"
+    printf ']}\n'
+    ;;
+  new)
+    need_host
+    id="session:fake-$RANDOM$RANDOM"
+    echo "$id $1" >> "$(home_of "$host")/.rex-sessions"
+    printf '{"session_id":"%s","initial_windows":[{"block_ids":["block:fake-init"]}]}\n' "$id"
+    ;;
+  kill) need_host ;;
+  block)
+    need_host
+    [ "${1:-}" = "close" ] || { echo "Error: fake rex: block $1" >&2; exit 2; }
+    ;;
+  run)
+    need_host
+    wait=0; session=""
+    while [ $# -gt 0 ] && [ "$1" != "--" ]; do
+      case "$1" in
+        --wait) wait=1 ;;
+        -s) session="$2"; shift ;;
+        --label|-c|--shell) shift ;;
+        *) ;;
+      esac
+      shift
+    done
+    shift
+    [ -n "$session" ] || { echo "Error: fake rex: run without -s" >&2; exit 2; }
+    home="$(home_of "$host")"
+    block="block:fake-$RANDOM$RANDOM"
+    printf '{"window_id":"window:fake","block_ids":["%s"]}\n' "$block"
+    if [ "$wait" = 1 ]; then
+      (cd "$home" && HOME="$home" "$@") > /dev/null 2>&1 < /dev/null
+      st=$?
+      [ $st -eq 0 ] || echo "Error: exit status $st" >&2
+      exit $st
+    fi
+    (cd "$home" && HOME="$home" "$@") > /dev/null 2>&1 < /dev/null &
+    ;;
+  cp)
+    rec=0
+    [ "${1:-}" = "-r" ] && { rec=1; shift; }
+    src="$(map_path "$1")" || exit 1
+    dst="$(map_path "$2")" || exit 1
+    [ -e "$src" ] || { echo "Error: not found: $1" >&2; exit 1; }
+    parent="$dst"; [ -d "$dst" ] || parent="$(dirname "$dst")"
+    [ -d "$parent" ] || { echo "Error: not found: $parent" >&2; exit 1; }
+    if [ $rec = 1 ]; then cp -R "$src" "$dst"; else cp "$src" "$dst"; fi
+    ;;
+  *) echo "Error: fake rex: unsupported $cmd" >&2; exit 2 ;;
+esac
