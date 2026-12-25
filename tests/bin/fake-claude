@@ -8,4 +8,13 @@ echo "worked" > worker-output.txt
 git add worker-output.txt
 git -c user.name=w -c user.email=w@example.com commit -q -m "worker change"
 git push -q origin HEAD < /dev/null
-echo "STATUS: DONE"
+case "$*" in
+  *"--output-format stream-json"*)
+    echo '{"type":"system","subtype":"init"}'
+    echo '{"type":"assistant","message":{"content":[{"type":"text","text":"Adding the widget now."}]}}'
+    echo '{"type":"assistant","message":{"content":[{"type":"tool_use","name":"Bash","input":{"command":"git push origin HEAD"}}]}}'
+    echo '{"type":"user","message":{"content":[{"type":"tool_result","content":"pushed task branch"}]}}'
+    printf '%s\n' '{"type":"result","subtype":"success","duration_ms":1200,"total_cost_usd":0.01,"result":"STATUS: DONE\nwidget added"}'
+    ;;
+  *) echo "STATUS: DONE" ;;
+esac

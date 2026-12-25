@@ -96,7 +96,9 @@ Record in `.psmith/plan.md` which host each task went to and its state
 (dispatched, done, merged, blocked).
 
 The user can watch a worker in the `psmith` session on that host, in the tab
-named after the first heading of its task file (`<task-id>: <title>`). The tab stays open after the worker exits, until `cleanup.sh` closes
+named after the first heading of its task file (`<task-id>: <title>`). The tab
+shows the agent's text, tool calls and tool output as they happen. The raw event
+stream is kept in `~/.psmith/<task-id>/stream.jsonl` on the host. The tab stays open after the worker exits, until `cleanup.sh` closes
 it. Do not type into it.
 
 ## 4. Gate and merge, one task at a time

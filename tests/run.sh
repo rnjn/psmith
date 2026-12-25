@@ -50,6 +50,11 @@ check "dispatch returns the worker report" '[ $status -eq 0 ] && [[ "$out" == *"
 check "dispatch saves the report locally" 'grep -q "STATUS: DONE" "$LOCAL/.psmith/results/t-01.md"'
 check "worker pushed task/t-01" 'git -C "$FAKE_ROOT/origin.git" show-ref -q --verify refs/heads/task/t-01'
 check "worker tab is named after the task" 'grep -qx "WINDOW t-01: Add widget" "$FAKE_ROOT/rex.log"' "$(grep WINDOW "$FAKE_ROOT/rex.log")"
+check "worker tab shows the agent text live" 'grep -q "Adding the widget now." "$FAKE_ROOT/window.log"' "$(cat "$FAKE_ROOT/window.log")"
+check "worker tab shows tool calls" 'sed $'"'"'s/\x1b\[[0-9;]*m//g'"'"' "$FAKE_ROOT/window.log" | grep -q "● Bash(git push origin HEAD)"' "$(cat "$FAKE_ROOT/window.log")"
+check "worker tab shows tool results" 'grep -q "⎿ pushed task branch" "$FAKE_ROOT/window.log"'
+check "report holds only the final result" '[ "$(head -n 1 "$LOCAL/.psmith/results/t-01.md")" = "STATUS: DONE" ]' "$(cat "$LOCAL/.psmith/results/t-01.md")"
+check "raw event stream is kept on the host" 'grep -q "\"type\":\"result\"" "$FAKE_ROOT/hosts/hostA/.psmith/t-01/stream.jsonl"'
 check "worker got the prompt" 'grep -q "# t-01: Add widget" "$FAKE_ROOT/hosts/hostA/.psmith/t-01/prompt.md"'
 
 mkdir -p "$FAKE_ROOT/hosts/hostB/.local/bin"

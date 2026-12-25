@@ -86,7 +86,7 @@ case "$cmd" in
     echo "WINDOW $label" >> "$log"
     home="$(home_of "$host")"
     printf '{"window_id":"window:fake","block_ids":["block:fake-%s"]}\n' "$RANDOM"
-    (cd "$home" && HOME="$home" "$@") > /dev/null 2>&1 < /dev/null &
+    (cd "$home" && HOME="$home" "$@") > "$FAKE_ROOT/window.log" 2>&1 < /dev/null &
     ;;
   cp)
     rec=0
