@@ -43,31 +43,33 @@ host_session() {
   sid="$(rex -S "$host" ls --json 2> /dev/null \
     | jq -r '.sessions[] | select(.label == "psmith") | .session_id' 2> /dev/null | head -n 1)"
   if [ -z "$sid" ]; then
-    sid="$(rex -S "$host" new psmith --json 2> /dev/null | jq -r '.session_id' 2> /dev/null)"
+    sid="$(rex -S "$host" new psmith --window psmith --json 2> /dev/null | jq -r '.session_id' 2> /dev/null)"
   fi
   [ -n "$sid" ] && [ "$sid" != null ] || return 1
   printf '%s' "$sid"
 }
 
 remote_run() {
-  local host="$1" name="$2" script="$3" sid status=0 tmp
+  local host="$1" name="$2" script="$3" sid status tmp
   shift 3
   sid="$(host_session "$host")" || { echo "FAIL rex host $host not reachable"; return 69; }
   rex -S "$host" run -s "$sid" --label "psmith $name" --shell=none --focus=false --json --wait -- \
-    bash -c 'mkdir -p "$HOME/.psmith/out" && rm -f "$HOME/.psmith/out/$1.txt"' _ "$name" > /dev/null 2>&1 \
+    bash -c 'mkdir -p "$HOME/.psmith/out" && rm -f "$HOME/.psmith/out/$1.txt" "$HOME/.psmith/out/$1.status"' _ "$name" > /dev/null 2>&1 \
     || { echo "FAIL could not create ~/.psmith on $host"; return 69; }
   rex cp -r "$SKILL_DIR/scripts/remote" "$host:.psmith/" > /dev/null 2>&1 \
     || { echo "FAIL could not copy the psmith scripts to $host"; return 69; }
   rex -S "$host" run -s "$sid" --label "psmith $name" --shell=none --focus=false --json --wait -- \
-    bash -c 'out="$HOME/.psmith/out/$1.txt"; s="$HOME/.psmith/remote/$2"; shift 2; bash "$s" "$@" > "$out" 2>&1' \
-    _ "$name" "$script" "$@" > /dev/null 2>&1 || status=$?
-  tmp="$(mktemp)"
-  if rex cp "$host:.psmith/out/$name.txt" "$tmp" > /dev/null 2>&1; then
-    cat "$tmp"
+    bash -c 'out="$HOME/.psmith/out/$1"; s="$HOME/.psmith/remote/$2"; shift 2; bash "$s" "$@" > "$out.txt" 2>&1; echo $? > "$out.status"' \
+    _ "$name" "$script" "$@" > /dev/null 2>&1
+  tmp="$(mktemp -d)"
+  if rex cp "$host:.psmith/out/$name.status" "$tmp/status" > /dev/null 2>&1 \
+    && rex cp "$host:.psmith/out/$name.txt" "$tmp/out" > /dev/null 2>&1; then
+    cat "$tmp/out"
+    status="$(tr -d '[:space:]' < "$tmp/status")"
   else
     echo "FAIL no output from $script on $host"
-    [ "$status" -ne 0 ] || status=1
+    status=1
   fi
-  rm -f "$tmp"
+  rm -rf "$tmp"
   return "$status"
 }

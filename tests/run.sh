@@ -44,12 +44,13 @@ run preflight.sh nosuchhost
 check "preflight fails on an unknown host" '[ $status -eq 1 ] && [[ "$out" == *"nosuchhost"*"FAIL"* ]]' "$out"
 
 mkdir -p "$LOCAL/.psmith/tasks"
-echo "# Task t-01" > "$LOCAL/.psmith/tasks/t-01.md"
+printf '# t-01: Add widget\n\n## Goal\nA widget.\n' > "$LOCAL/.psmith/tasks/t-01.md"
 run dispatch.sh hostA t-01
 check "dispatch returns the worker report" '[ $status -eq 0 ] && [[ "$out" == *"STATUS: DONE"* ]]' "$out"
 check "dispatch saves the report locally" 'grep -q "STATUS: DONE" "$LOCAL/.psmith/results/t-01.md"'
 check "worker pushed task/t-01" 'git -C "$FAKE_ROOT/origin.git" show-ref -q --verify refs/heads/task/t-01'
-check "worker got the prompt" 'grep -q "# Task t-01" "$FAKE_ROOT/hosts/hostA/.psmith/t-01/prompt.md"'
+check "worker tab is named after the task" 'grep -qx "WINDOW t-01: Add widget" "$FAKE_ROOT/rex.log"' "$(grep WINDOW "$FAKE_ROOT/rex.log")"
+check "worker got the prompt" 'grep -q "# t-01: Add widget" "$FAKE_ROOT/hosts/hostA/.psmith/t-01/prompt.md"'
 
 mkdir -p "$FAKE_ROOT/hosts/hostB/.local/bin"
 cp "$TESTS/bin/fake-claude" "$FAKE_ROOT/hosts/hostB/.local/bin/claude"
@@ -65,6 +66,7 @@ check "cleanup removes the worktree" '[ ! -d "$FAKE_ROOT/hosts/hostA/wt/repo-t-0
 check "cleanup removes the run files" '[ ! -d "$FAKE_ROOT/hosts/hostA/.psmith/t-01" ]'
 
 check "every rex run names a session" '! grep -E "^-S [^ ]+ run " "$FAKE_ROOT/rex.log" | grep -vq " -s "' "$(cat "$FAKE_ROOT/rex.log")"
+check "failed steps leave no tabs open" '! grep -q PRESERVED "$FAKE_ROOT/rex.log"' "$(grep PRESERVED "$FAKE_ROOT/rex.log")"
 check "no ssh is used" '! grep -rqE "(^|[^-])\bssh " "$SCRIPTS"/*.sh "$SCRIPTS"/remote/*.sh'
 
 echo "passed $pass, failed $fail"

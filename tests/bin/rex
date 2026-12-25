@@ -62,9 +62,30 @@ case "$cmd" in
     if [ "$wait" = 1 ]; then
       (cd "$home" && HOME="$home" "$@") > /dev/null 2>&1 < /dev/null
       st=$?
-      [ $st -eq 0 ] || echo "Error: exit status $st" >&2
+      [ $st -eq 0 ] || { echo "Error: exit status $st" >&2; echo "PRESERVED tab after exit $st" >> "$log"; }
       exit $st
     fi
+    (cd "$home" && HOME="$home" "$@") > /dev/null 2>&1 < /dev/null &
+    ;;
+  window)
+    need_host
+    [ "${1:-}" = "new" ] || { echo "Error: fake rex: window $1" >&2; exit 2; }
+    shift
+    session=""; label=""
+    while [ $# -gt 0 ] && [ "$1" != "--" ]; do
+      case "$1" in
+        -s) session="$2"; shift ;;
+        -c|--shell) shift ;;
+        -*) ;;
+        *) label="$1" ;;
+      esac
+      shift
+    done
+    shift
+    [ -n "$session" ] || { echo "Error: fake rex: window new without -s" >&2; exit 2; }
+    echo "WINDOW $label" >> "$log"
+    home="$(home_of "$host")"
+    printf '{"window_id":"window:fake","block_ids":["block:fake-%s"]}\n' "$RANDOM"
     (cd "$home" && HOME="$home" "$@") > /dev/null 2>&1 < /dev/null &
     ;;
   cp)

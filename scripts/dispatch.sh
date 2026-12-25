@@ -26,14 +26,16 @@ out="$(remote_run "$host" "start-$id" start.sh "$id" "$REPO_DIR" "$REMOTE" "$MAI
 
 rex cp "$prompt" "$host:.psmith/$id/prompt.md" > /dev/null || die "could not copy the prompt to $host"
 
+name="$(sed -n '1s/^#[[:space:]]*//p' "$task")"
+[ -n "$name" ] || name="$id"
 sid="$(host_session "$host")" || die "rex host $host not reachable"
-created="$(rex -S "$host" run -s "$sid" --label "task $id" --keep-open --focus=false --shell=none --json -- \
+created="$(rex -S "$host" window new -s "$sid" "$name" --keep-open --focus=false --shell=none --json -- \
   bash -c 'exec bash "$HOME/.psmith/remote/worker.sh" "$@"' _ "$id" "$WORKER_MODEL" "$CLAUDE_FLAGS")" \
   || die "could not start the worker tab on $host"
 block="$(printf '%s' "$created" | jq -r '.block_ids[0]')"
 mkdir -p "$STATE_DIR/blocks"
 printf '%s %s\n' "$host" "$block" > "$STATE_DIR/blocks/$id"
-echo "started $id on $host in tab 'task $id' of session psmith ($block)"
+echo "started $id on $host in tab '$name' of session psmith ($block)"
 
 [ "$mode" = "--no-wait" ] && exit 0
 exec "$SKILL_DIR/scripts/wait.sh" "$host" "$id"

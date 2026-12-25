@@ -19,7 +19,7 @@ orchestrating. Call them instead of improvising rex, ssh or git commands. They n
 | Script | What it does |
 | --- | --- |
 | `preflight.sh [host...]` | Checks each worker: Rex host, repo, fetch, headless `claude` login |
-| `dispatch.sh <host> <task-id> [--no-wait]` | Creates the worktree and branch `task/<id>` on the host, starts the worker in a tab named `task <id>` in the host's `psmith` Rex session, then waits for it |
+| `dispatch.sh <host> <task-id> [--no-wait]` | Creates the worktree and branch `task/<id>` on the host, starts the worker in a tab named after the task file's heading, in the host's `psmith` Rex session, then waits for it |
 | `wait.sh <host> <task-id>` | Waits for a running worker and prints its report (use after `dispatch.sh` was interrupted) |
 | `merge-gate.sh <task-id> [test command]` | Rebases the task branch on main in an integration worktree, runs the tests, fast-forwards main |
 | `cleanup.sh <host> <task-id>` | Removes the worker's worktree, local branch, run files and tab |
@@ -95,8 +95,8 @@ still running in its tab on the host; resume with `wait.sh`.
 Record in `.psmith/plan.md` which host each task went to and its state
 (dispatched, done, merged, blocked).
 
-The user can watch a worker in the `task <id>` tab of the `psmith` session on
-that host. The tab stays open after the worker exits, until `cleanup.sh` closes
+The user can watch a worker in the `psmith` session on that host, in the tab
+named after the first heading of its task file (`<task-id>: <title>`). The tab stays open after the worker exits, until `cleanup.sh` closes
 it. Do not type into it.
 
 ## 4. Gate and merge, one task at a time
